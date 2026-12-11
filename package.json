@@ -20,6 +20,7 @@
     "eval:compare": "tsx src/eval/cli.ts compare",
     "eval:ablation": "tsx src/eval/cli.ts ablation",
     "eval:all": "tsx src/eval/cli.ts all",
+    "eval:roleplay": "tsx src/eval/external-roleplay-cli.ts",
     "market:catalog": "python3 scripts/market_catalog.py --catalog /tmp/dsh-catalog.json --downloads --select \"dsh-fish-soul,dsh-aiyayi,dsh-cross-memory,@dsh-agentic-roleplay/state\"",
     "dsh:integration": "bash scripts/dsh-integration.sh"
   },
