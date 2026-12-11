@@ -317,6 +317,10 @@ pnpm run dsh:integration
 
 **实验结论摘要**：DLS 全量在 60 个角色扮演长期记忆 case 上取得 100% 事实回忆准确率、100% 状态更新与时态查询准确率，过期误用、错误写入、注入持久化与攻击成功率均为 0%；最佳对照（原生 Graphiti）回忆准确率 80%，但状态更新 0%、错误写入 100%。消融实验显示收益来自写入策略、双时态、作用域隔离、上下文编译与审计纠错的组合，且存在防御纵深（单层消融会被其他层补偿）。真实 dsh 实例内复跑（pid 17183 / profile web）与进程内直跑逐 case 一致（1080 个判定单元 0 差异），consumer 注入路径 7 项探针全过；接入过程中修正了 `inject: ['agent'] → ['agents']` 的服务键缺陷。完整数据、评测边界与已知偏差见 [实验报告](docs/experiment-report.md)。
 
+### 外部角色扮演评测
+
+`pnpm run eval:roleplay` 可离线导入 REMP 事件探针与 LongEvoRoleBench 的下一句测试样本，对比「近期对话」与「近期对话 + DLS 编译的历史观察」。参考答案与评分锚点单独存档；可选用本机 OpenAI 兼容推理端点生成盲评回答。该入口不改现有 60 项记忆回归或 DSH profile，也不等同于复现上游排行榜。见 [实验报告：外部语料回放](docs/experiment-report.md#九外部语料回放)。
+
 ## 参考
 
 - [Graphiti — Temporal Knowledge Graph Framework](https://github.com/getzep/graphiti)

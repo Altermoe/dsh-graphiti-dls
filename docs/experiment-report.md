@@ -146,7 +146,7 @@ pnpm install
 
 # 静态与行为验证
 pnpm run typecheck
-pnpm run test                # 31 个用例
+pnpm run test                # 36 个用例
 
 # 重新生成评测集、原始结果与报告
 pnpm run eval:compare
@@ -169,4 +169,32 @@ pnpm run dsh:integration
 进程激活时自动运行一次，结果写入 `eval/results/dsh-live/`；跑完在 profile
 层禁用该行即可。
 
-所有评测产物均为确定性生成，重复执行应得到相同指标（时间戳除外）。
+重复运行以上对比与消融实验时，逐样本判定和汇总指标可复现。生成时间和实测延迟随运行变化。
+
+## 九、外部语料回放
+
+与以上 60 项固定事实候选回归分开运行。此入口不安装 Python 依赖、不下载模型、不调用远程裁判。
+
+### 下载与复跑
+
+以下命令使用本机验证过的固定版本。`--remp` 和 `--longevo` 均可重复指定，以读取多个输入文件。示例将数据与输出保存在 Git 忽略的 `tmp/` 下。复用时请遵守各语料来源的许可。
+
+```bash
+mkdir -p tmp/external-roleplay
+curl -fL 'https://raw.githubusercontent.com/DreamFragrance/REMP/375965475e78d44b0645938c451b17dddaa9ab31/data/Tyler%20%26%20Narrator.json' \
+  -o tmp/external-roleplay/remp-tyler.json
+curl -fL 'https://huggingface.co/datasets/IAAR-Shanghai/LongEvoRoleBench/resolve/ce09fb68439963c71c3035ee2918c21ae02a3cbc/processed/Friends/m2_raw_profile/ood_test.json' \
+  -o tmp/external-roleplay/friends-ood.json
+pnpm run eval:roleplay \
+  --remp tmp/external-roleplay/remp-tyler.json \
+  --longevo tmp/external-roleplay/friends-ood.json \
+  --min-history 8 --limit 12 --out tmp/roleplay-smoke
+```
+
+- **[REMP](https://github.com/DreamFragrance/REMP)**：按发布文件的主线回放。在标记的测试轮只提供此前历史和当前刺激，不提供本轮角色参考回复、后续剧情、分支、关系阶段或评分锚点；植入事件作为历史而不是独立评分。分支独有、无标记、回答缺失等未评场景分别记录在摘要。
+- **[LongEvoRoleBench](https://huggingface.co/datasets/IAAR-Shanghai/LongEvoRoleBench)**：读取上游 processed JSON 数组。推荐固定同一个 `m2_raw_profile` 版本和 `random_test.json` / `ood_test.json` 拆分；不要混入训练集或使用上游已演化画像作为 DLS 自己的记忆成果。按行解析发言者；未标记发言者的续行并回前一条。只重放每行样本自带前缀，不推测跨行会话顺序，不使用目标 `output` 构造历史。
+- **双臂口径**：同一目标角色、画像（若有）、当前刺激和近期窗口；DLS 臂额外将更早的发言作为带来源的「确实出现在夹具中的发言」写入隔离的进程内 DLS，再由既有策略与编译器筛选。这不是语义事实抽取，也不验证 Graphiti、跨进程存储或真实 Harness 接入。Tokens 是项目既有估算，DLS 臂可多用记忆预算，**不是等 token 对照**。
+- `summary.json` 记录各输入文件的 SHA-256、符合条件和实际回放的样本数、REMP 场景跳过原因，以及超预算样本总数。`requests.json` 保存两组请求的消息、Token 估算和编译轨迹。`references.json` 只交给评审。输出目录必须是 `tmp/` 下尚不存在的一级子目录。`--limit` 默认每个输入文件最多回放 12 个样本，设为 `all` 可回放全部符合条件的样本。
+- **生成盲评回答（可选）**：在同一命令末尾追加 `--endpoint http://127.0.0.1:8080/v1 --model <本机模型ID>`，并换一个新输出目录。可通过环境变量 `DLS_ROLEPLAY_API_KEY` 提供本地鉴权。该入口仅接受回环地址，并拒绝 HTTP 重定向。将 `blind-responses.json` 和对应参考交给评审，评完再查看 `blind-key.json`；不要用字面匹配判定角色表现。失败、空回复和估算超预算都保留状态，不静默丢弃。即使温度为 0，也不承诺模型输出确定性。
+
+本机离线烟测：REMP 9 个探针、LongEvoRoleBench Friends OOD 12 个样本，共 21 个；20 个 DLS 请求选入至少一条旧观察，0 个超估算预算。REMP 另记录 4 个未评分场景。这些是适配与预算结果，不是角色表现分数，未调用真实模型。
